@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { validateServerFile } from "@/lib/file-validation";
+import { validateClientFile, validateServerFile } from "@/lib/file-validation";
 import { extractTextFromBuffer, MAX_TEXT_CHARS } from "@/lib/extract-text";
 import { analyzeDocument, GeminiError } from "@/lib/gemini";
 import {
@@ -71,6 +71,11 @@ export async function POST(req: NextRequest) {
     let analysis;
 
     if (file instanceof File) {
+      // Reject invalid names and sizes before allocating another file buffer.
+      const preflight = validateClientFile(file.name, file.size);
+      if (!preflight.ok) {
+        return error(preflight.error, 400);
+      }
       const buffer = Buffer.from(await file.arrayBuffer());
       const check = validateServerFile(file.name, file.size, buffer);
       if (!check.ok) {
